@@ -36,7 +36,7 @@ status_indicators = "symbols"												# エージェント状態を色の点�
 show_agent_labels_on_pane_borders = true									# 分割ペインの枠にエージェント名を表示
 
 [ui.toast]
-delivery = "herdr"															# 裏のエージェントの完了・確認待ちを画面内トーストで通知 (prefix+o で該当ペインへ移動)
+delivery = "terminal"
 
 [ui.sidebar.agents.rows_by_agent]
 claude = [																	# サイドバーの表示書式設定
@@ -63,6 +63,7 @@ next_tab = ["prefix+n", "prefix+ctrl+n"]									# 次のタブへ移動
 previous_tab = "prefix+ctrl+p"												# 前のタブへ移動 (prefix+p はペーストに使用)
 move_tab_previous = "prefix+left"											# タブを左へ移動 (並び順を入れ替え)
 move_tab_next = "prefix+right"												# タブを右へ移動 (並び順を入れ替え)
+rename_tab = "prefix+shift+t"												# タブの名前を変更
 next_agent = "prefix+period"												# サイドバーの次のエージェントへ移動
 previous_agent = "prefix+comma"												# サイドバーの前のエージェントへ移動
 toggle_sidebar = "prefix+b"													# サイドバー表示/非表示

@@ -841,6 +841,14 @@ function fd() { # {{{
         find . -type d -name $1 2> /dev/null
     fi
 } # }}}
+function ft() { # {{{
+    if [ $# -eq 0 ]; then
+        dir_opt=""
+    else
+        dir_opt="$1"
+    fi
+    tree -F --noreport --charset=ascii ${dir_opt} | sed -e 's/|-- /    /g' -e 's/`-- /    /g' -e 's/|   /    /g' | awk '{n=match($0,/[^ ]/)-1; printf "%*s%s\n", n/2, "", substr($0,n+1)}'
+} # }}}
 function outputleafdirlist() { # {{{
     # dirlist=$(find . -type d)
     # for dir in $dirlist
@@ -853,10 +861,11 @@ function outputleafdirlist() { # {{{
         fi
     done
 } # }}}
-function path() { # {{{
+function _path() { # {{{
     enable_abs=0
-    copy_only=0
+    docker_container_path=0
     output_only=0
+    silent=0
     args=()
     while (( $# > 0 ))
     do
@@ -864,24 +873,31 @@ function path() { # {{{
             -h | --help)
                 echo "[summary]"
                 echo "  Displays file/directory path. Copy to clipboard if possible."
+                echo "    path  : same as \"_path\""
+                echo "    pathc : same as \"_path -c\""
                 echo ""
                 echo "[usage]"
-                echo "  path [-a|-c|-o] [<file_dir_path>...]"
+                echo "  _path [-a|-c|-o|-s] [<file_dir_path>...]"
                 echo ""
                 echo "[option]"
                 echo "  -a, --absolute: Replace \${USER} to home directory full path."
-                echo "  -c, --copy-only: Only copy, do not output the path."
+                echo "  -c, --docker-container-path: Convert to the path seen from inside the docker container."
+                echo "                               (e.g. ~/_repo/pj1tool-ros2dev5/mount/workspace -> ~/workspace)"
                 echo "  -o, --output-only: Only output, do not copy the path."
+                echo "  -s, --silent: Only copy, do not output the path."
                 return 0
                 ;;
             -a | --absolute)
                 enable_abs=1
                 ;;
-            -c | --copy-only)
-                copy_only=1
+            -c | --docker-container-path)
+                docker_container_path=1
                 ;;
             -o | --output-only)
                 output_only=1
+                ;;
+            -s | --silent)
+                silent=1
                 ;;
             -*)
                 echo "[error] invalid option: \"$1\". see options by --help."
@@ -903,14 +919,20 @@ function path() { # {{{
     else
         path=${curdir}
     fi
+    if [ ${docker_container_path} -eq 1 ]; then
+        # The host's xxx/_repo/pj1tool-ros2dev*/mount is seen as xxx inside the docker container.
+        path=$(echo "${path}" | sed -E 's#/_repo/pj1tool-ros2dev[^/]*/mount(/|$)#\1#')
+    fi
     if [ ${output_only} -eq 0 ]; then
     set_clipboard "${path}"
     fi
-    if [ ${copy_only} -eq 0 ]; then
+    if [ ${silent} -eq 0 ]; then
     echo ${path}
     fi
 }
-    complete -F _complete_path path # {{{
+function path() { _path "$@"; }
+function pathc() { _path -c "$@"; }
+    complete -F _complete_path _path path pathc # {{{
     function _complete_path() { local cur prev; _get_comp_words_by_ref -n : cur prev; COMPREPLY=( $(compgen -f -- "${cur}") );} # }}}
 # }}}
 function outputencodesall() # {{{
@@ -2180,6 +2202,62 @@ function hdr() { # {{{
 }
     complete -F _complete_hdsession hdr
 # }}}
+function _herdrexec_precheck() { # {{{
+    if [ -f /.dockerenv ]; then
+        echo "[error] can not be on docker container."
+        return 1
+    fi
+    if [ "${HERDR_ENV}" != "1" ]; then
+        echo "[error] can only be run on herdr."
+        return 1
+    fi
+} # }}}
+function _herdrexec_panes() { # {{{
+    # Run commands on each pane in <pane_ids>, then clear
+    #   usage : _herdrexec_panes <pane_ids> [<commands>...]
+    local pane_ids="$1"
+    shift
+    local pane_id cmd
+    for pane_id in ${pane_ids}
+    do
+        for cmd in "$@"
+        do
+            herdr pane run "${pane_id}" "${cmd}" > /dev/null
+        done
+        herdr pane run "${pane_id}" "clear" > /dev/null
+    done
+} # }}}
+function _herdrexec_alltabs() { # {{{
+    # Run commands on all panes of all tabs in the current workspace
+    _herdrexec_precheck || return 1
+    local pane_ids
+    pane_ids=$(herdr pane list --workspace "${HERDR_WORKSPACE_ID}" \
+        | jq -r '.result.panes[].pane_id')
+    _herdrexec_panes "${pane_ids}" ":qa!" "$@"   # quit vim
+} # }}}
+function herdrexec_alltabs_bre() { # {{{
+    _herdrexec_alltabs \
+        "sbr" \
+        ""
+} # }}}
+function _herdrexec_allpanes() { # {{{
+    # Run commands on all panes in the current tab
+    if [ $# -lt 1 ]; then
+        echo "[error] wrong number of arguments."
+        echo "  usage : _herdrexec_allpanes [<arguments>...]"
+        return 1
+    fi
+    _herdrexec_precheck || return 1
+    local pane_ids
+    pane_ids=$(herdr pane list --workspace "${HERDR_WORKSPACE_ID}" \
+        | jq -r --arg tab "${HERDR_TAB_ID}" '.result.panes[] | select(.tab_id == $tab) | .pane_id')
+    _herdrexec_panes "${pane_ids}" ":qa!" "$@"   # quit vim
+} # }}}
+function _herdrexec_singlepane() { # {{{
+    # Run commands on the current pane
+    _herdrexec_precheck || return 1
+    _herdrexec_panes "${HERDR_PANE_ID}" "$@"
+} # }}}
 
 ### Docker
 if [ -f /.dockerenv ]; then
@@ -2762,7 +2840,7 @@ function ignvisurdf() { # {{{
 #   echo ${MODEL_NAME}
 #   echo ${URDF_FILE_PATH}
     
-    CMD1="export IGN_GAZEBO_RESOURCE_PATH=${MODEL_DIR_PATH}; vglrun ign gazebo empty.sdf"
+    CMD1="export IGN_GAZEBO_RESOURCE_PATH=${MODEL_DIR_PATH}; ign gazebo empty.sdf"
     CMD2="sleep 5; ign service -s /world/empty/create --reqtype ignition.msgs.EntityFactory --reptype ignition.msgs.Boolean --timeout 1000 --req \"sdf_filename: \\\"${URDF_FILE_PATH}\\\", name: \\\"${MODEL_NAME}\\\", pose: {position: {x: 0.0, y: 0.0, z:0.0}, orientation: {x:0.0, y:0.0, z:0.0, w:1.0}}\""
     
     # Visualize placeable regions (<meta>/<receive>) as translucent blue boxes.
@@ -2773,6 +2851,38 @@ function ignvisurdf() { # {{{
         CMD2="${CMD2}; ign service -s /world/empty/create --reqtype ignition.msgs.EntityFactory --reptype ignition.msgs.Boolean --timeout 1000 --req \"sdf_filename: \\\"${REGION_SDF_PATH}\\\", name: \\\"${REGION_MODEL_NAME}\\\", pose: {position: {x: 0.0, y: 0.0, z:0.0}, orientation: {x:0.0, y:0.0, z:0.0, w:1.0}}\""
     else
         rm -f "${REGION_SDF_PATH}"
+    fi
+    
+    # Visualize standing poses (<standing>/<origin>) as RGB (XYZ) axes.
+    STANDING_SCRIPT=${HOME}/_script/python/urdf_standing_to_sdf.py
+    STANDING_MODEL_NAME=${URDF_FILE_NAME%%.*}_standing_0001
+    STANDING_SDF_PATH=$(mktemp "/tmp/${STANDING_MODEL_NAME}.XXXXXX.sdf")
+    if python3 "${STANDING_SCRIPT}" "${URDF_FILE_PATH}" "${STANDING_SDF_PATH}" "${STANDING_MODEL_NAME}"; then
+        CMD2="${CMD2}; ign service -s /world/empty/create --reqtype ignition.msgs.EntityFactory --reptype ignition.msgs.Boolean --timeout 1000 --req \"sdf_filename: \\\"${STANDING_SDF_PATH}\\\", name: \\\"${STANDING_MODEL_NAME}\\\", pose: {position: {x: 0.0, y: 0.0, z:0.0}, orientation: {x:0.0, y:0.0, z:0.0, w:1.0}}\""
+    else
+        rm -f "${STANDING_SDF_PATH}"
+    fi
+    
+    # Visualize grasps (<meta>/<grasps>/<grasp>) as RGB (XYZ) axes at <pose>
+    # and yellow finger pads whose inner faces are <width> apart.
+    GRASP_SCRIPT=${HOME}/_script/python/urdf_grasp_to_sdf.py
+    GRASP_MODEL_NAME=${URDF_FILE_NAME%%.*}_grasps_0001
+    GRASP_SDF_PATH=$(mktemp "/tmp/${GRASP_MODEL_NAME}.XXXXXX.sdf")
+    if python3 "${GRASP_SCRIPT}" "${URDF_FILE_PATH}" "${GRASP_SDF_PATH}" "${GRASP_MODEL_NAME}"; then
+        CMD2="${CMD2}; ign service -s /world/empty/create --reqtype ignition.msgs.EntityFactory --reptype ignition.msgs.Boolean --timeout 1000 --req \"sdf_filename: \\\"${GRASP_SDF_PATH}\\\", name: \\\"${GRASP_MODEL_NAME}\\\", pose: {position: {x: 0.0, y: 0.0, z:0.0}, orientation: {x:0.0, y:0.0, z:0.0, w:1.0}}\""
+    else
+        rm -f "${GRASP_SDF_PATH}"
+    fi
+    
+    # Visualize trajectories (<meta>/<trajectory_group>/<trajectory>) as RGB (XYZ) axes
+    # at each <pose> and arrows to the next <pose>, colored per <trajectory_group>.
+    TRAJECTORY_SCRIPT=${HOME}/_script/python/urdf_trajectory_to_sdf.py
+    TRAJECTORY_MODEL_NAME=${URDF_FILE_NAME%%.*}_trajectories_0001
+    TRAJECTORY_SDF_PATH=$(mktemp "/tmp/${TRAJECTORY_MODEL_NAME}.XXXXXX.sdf")
+    if python3 "${TRAJECTORY_SCRIPT}" "${URDF_FILE_PATH}" "${TRAJECTORY_SDF_PATH}" "${TRAJECTORY_MODEL_NAME}"; then
+        CMD2="${CMD2}; ign service -s /world/empty/create --reqtype ignition.msgs.EntityFactory --reptype ignition.msgs.Boolean --timeout 1000 --req \"sdf_filename: \\\"${TRAJECTORY_SDF_PATH}\\\", name: \\\"${TRAJECTORY_MODEL_NAME}\\\", pose: {position: {x: 0.0, y: 0.0, z:0.0}, orientation: {x:0.0, y:0.0, z:0.0, w:1.0}}\""
+    else
+        rm -f "${TRAJECTORY_SDF_PATH}"
     fi
     
     check_urdf ${URDF_FILE_PATH} && xpanes -e "${CMD1}" "${CMD2}"

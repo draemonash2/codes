@@ -668,14 +668,31 @@ endif
 " 共通ユーザ定義関数
 " ==============================================================================
 " {{{
-	function! GetCurFilePath()
+	"引数1(isDockerContainer)が真の場合、Dockerコンテナ内から見たパスを返す。
+	function! GetCurFilePath(...)
+		let l:isDockerContainer = get( a:000, 0, 0 )
+		let l:sCurFilePath = expand('%:p')
+		if l:isDockerContainer
+			let l:sCurFilePath = ConvToDockerContainerPath( l:sCurFilePath )
+		endif
 		"expand()のパス区切りは、環境に関わらず"/"固定。そのため環境に合わせてパス区切りを変える。
-		return substitute( expand('%:p'), "/", g:sSysPathDlmtr, "g" )
+		return substitute( l:sCurFilePath, "/", g:sSysPathDlmtr, "g" )
 	endfunction
-	function! GetCurDirPath()
+	"引数1(isDockerContainer)が真の場合、Dockerコンテナ内から見たパスを返す。
+	function! GetCurDirPath(...)
+		let l:isDockerContainer = get( a:000, 0, 0 )
 		let l:sCurDirPathTmp = expand("%:p")[ 0:( len( expand("%:p") ) - len( "/" . expand("%:t") ) - 1 ) ]
+		if l:isDockerContainer
+			let l:sCurDirPathTmp = ConvToDockerContainerPath( l:sCurDirPathTmp )
+		endif
 		"expand()のパス区切りは、環境に関わらず"/"固定。そのため環境に合わせてパス区切りを変える。
 		return substitute( l:sCurDirPathTmp, "/", g:sSysPathDlmtr, "g" )
+	endfunction
+	"ホストの xxx/_repo/pj1tool-ros2dev*/mount 配下は、Dockerコンテナ内では xxx 配下として見える。
+	"（例：~/_repo/pj1tool-ros2dev5/mount/workspace/src → ~/workspace/src）
+	"パス区切りは"/"であること。
+	function! ConvToDockerContainerPath(sPath)
+		return substitute( a:sPath, '/_repo/pj1tool-ros2dev[^/]*/mount\ze\%(/\|$\)', '', '' )
 	endfunction
 	function! GetCurFileName()
 		return expand( '%:t' )
@@ -1221,8 +1238,10 @@ endif
 	let g:lCopy2UnnamedRegister = 1 " 1）無名レジスタ＋＊レジスタにコピー、それ以外)＊レジスタにコピー
 	
 	command! Cfp call CopyCurFilePath()
-	function! CopyCurFilePath()
-		let l:sCurFilePath = GetCurFilePath()
+	command! Cfpc call CopyCurFilePath(1)
+	"引数1(isDockerContainer)が真の場合、Dockerコンテナ内から見たパスをコピーする。
+	function! CopyCurFilePath(...)
+		let l:sCurFilePath = GetCurFilePath( get( a:000, 0, 0 ) )
 		call SetToClipboard(l:sCurFilePath)
 		echo "copy file path        : " . l:sCurFilePath
 	endfunction
@@ -1244,8 +1263,10 @@ endif
 	endfunction
 	
 	command! Cdp call CopyCurDirPath()
-	function! CopyCurDirPath()
-		let l:sCurDirPath = GetCurDirPath()
+	command! Cdpc call CopyCurDirPath(1)
+	"引数1(isDockerContainer)が真の場合、Dockerコンテナ内から見たパスをコピーする。
+	function! CopyCurDirPath(...)
+		let l:sCurDirPath = GetCurDirPath( get( a:000, 0, 0 ) )
 		call SetToClipboard(l:sCurDirPath)
 		echo "copy directory path   : " . l:sCurDirPath
 	endfunction
