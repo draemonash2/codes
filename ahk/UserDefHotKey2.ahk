@@ -246,7 +246,7 @@ MinimizeWindows()
 	;		return
 	;	}
 	; }}}
-	;ファイルオープン ; {{{
+	;ファイル/サイトオープン ; {{{
 		^+!a::			StartProgramAndActivate( EnvGet("MYEXEPATH_GVIM"), A_ScriptFullPath )											; UserDefHotKey.ahk
 		^+!j::																															; #todo.itmz
 		{
@@ -270,8 +270,16 @@ MinimizeWindows()
 		^+!u::			StartProgramAndActivateFile( "C:\other\PC移行時チェックリスト.xlsx" )											; PC移行時チェックリスト.xlsx
 		^+!VKE2::		StartProgramAndActivateFile( "C:\other\ショートカットキー配列表.jpg" )											; ショートカットキー配列表.jpg
 		^+!#VKE2::		StartProgramAndActivateFile( "C:\other\ショートカットキー配列表.drawio", 1 )									; ショートカットキー配列表.drawio
+		^+!1::			Run "https://draemonash2.github.io/"																			; Github.io
+		^+!2::			Run "https://mail.yahoo.co.jp/u/pc/f/list/1"																	; Yahooメール
+		^+!3::																															; 天気
+		{
+			Run "https://weather.yahoo.co.jp/weather/jp/28/6310/28111.html"
+			Run "https://tenki.jp/forecast/6/31/6310/28100/3hours.html"
+		}
+		^+!h::			Run "https://www.deepl.com//translator"																			; 翻訳サイト
 	; }}}
-	;ファイルオープン（仕事用） ; {{{
+	;ファイル/サイトオープン（仕事用） ; {{{
 		^+!#-::			Run "https://platform.levtech.jp/p/workreport/"																	; レバテック作業報告書
 	; }}}
 	;プログラム起動 ; {{{
@@ -304,10 +312,6 @@ MinimizeWindows()
 	;		Sleep 100
 	;		Send "+{tab}"
 	;	}
-	; }}}
-	;サイトオープン ; {{{
-		^+!1::			Run "https://draemonash2.github.io/"																			; Github.io
-		^+!h::			Run "https://www.deepl.com//translator"																			; 翻訳サイト
 	; }}}
 	;ウィンドウ関連 ; {{{
 		#w::			ExecuteWinSnap(1, 0, false)																						; Windowスナップ
