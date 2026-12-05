@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <AssemblyName>PerfMeter</AssemblyName>
+    <RootNamespace>PerfMeter</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+
+    <!-- Only System.Drawing (GDI+) is used from the Windows Desktop runtime. The window,
+         tray icon and menus are raw Win32 (P/Invoke), so neither WPF nor WinForms is
+         loaded at run time: that keeps the resident footprint small. -->
+    <UseWindowsForms>true</UseWindowsForms>
+
+    <!-- Memory-conserving runtime settings for a resident utility -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+    <!-- No culture data needed (numbers are formatted invariantly); avoids loading ICU. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- WinForms analyzer: the DPI awareness lives in app.manifest on purpose (no WinForms Application). -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Aggressively return freed memory to the OS (lower steady-state working set) -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="9" Trim="false" />
+  </ItemGroup>
+
+</Project>
